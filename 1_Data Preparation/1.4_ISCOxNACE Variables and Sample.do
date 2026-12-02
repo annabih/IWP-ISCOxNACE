@@ -1,10 +1,10 @@
 *******************************************************************************************************************************************************************************************
 *** Title: ISCO x NACE variables and analysis sample
-*** Aim: Adds the paper-specific variables to the prepared EU-SILC file of the SMD paper (scripts 1.1-1.3, unchanged):
+*** Aim: Adds the paper-specific variables to the prepared EU-SILC file (scripts 1.1-1.3, same code as the SMD paper):
 ***   occupation (ISCO-08), skill level, contract type, hours, full-/part-time months, citizenship, sector groups, additional thresholds,
 ***   household cluster, analysis sample
-*** Input: SILC_All_Years_Adjusted.dta (script 1.3, identical to the SMD paper)
-*** Output: $OUT/ISCOxNACE_Analysis.dta
+*** Input: $OUT/SILC_All_Years_Adjusted.dta (script 1.3 of this repository, or a copy of the SMD file, see 0_Master.do)
+*** Output: $OUT/ISCOxNACE_Analysis.dta (nothing is written to the SMD data folder)
 *** Definitions:
 ***   - Population: employees >= 7 months in the income reference year, age 18-64 (employed == 1 from script 1.2). Self-employed are excluded:
 ***     the paper is about wage setting, and self-employment income is measured poorly in EU-SILC. Eurostat also publishes the in-work
@@ -27,12 +27,16 @@ set more off
 
 if "$SILC" == "" global SILC "/Users/anna/Library/Mobile Documents/com~apple~CloudDocs/1. Oxford/EU-SILC"
 if "$OUT" == "" global OUT "$SILC/ISCOxNACE"
+if "$OUT" == "$SILC" | "$OUT" == "$SILC/" {
+    di as error "OUT must not be the SMD data folder"
+    exit 198
+}
 capture mkdir "$OUT"
 
 capture log close
 log using "$OUT/1.4_Variables_log.txt", text replace
 
-use "$SILC/SILC_All_Years_Adjusted.dta", clear
+use "$OUT/SILC_All_Years_Adjusted.dta", clear
 
 ********************************************************************************
 * Destring additional numeric variables (imported as strings in script 1.1)

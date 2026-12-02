@@ -13,11 +13,13 @@ Stata code for the paper on in-work poverty in Austria (with Wilfried Kisling, W
 
 ## Pipeline
 
-Run `0_Master.do`. Adjust `$CODE` (local clone of this repository) and `$SILC` (data folder) first.
+Run `0_Master.do`. Adjust `$CODE` (local clone of this repository) and `$SILC` (shared EU-SILC folder) first.
+
+**The pipeline never writes to the SMD data folder.** All files of this paper go to `$OUT` (`$SILC/ISCOxNACE/`). The raw UDB csv files and, with `run_prep 0`, the prepared SMD file are only read. The master and the prep scripts stop with an error if `$OUT` points to the SMD folder.
 
 | Script | Content |
 |---|---|
-| `1.1`–`1.3` | Merge, preparation, incomes, poverty thresholds. **Identical copies of [SMD-Paper](https://github.com/annabih/SMD-Paper) @ `6eefd4d`**; only the `.do` extension was added. Make changes there first and copy them over, so both papers use the same data. |
+| `1.1`–`1.3` | Merge, preparation, incomes, poverty thresholds. **Same code as [SMD-Paper](https://github.com/annabih/SMD-Paper) @ `6eefd4d`.** The only change: the intermediate files (`SILC_CrossSec_All_Years.dta`, `SILC_All_Years_Prepared.dta`, `SILC_All_Years_Adjusted.dta`) are read from and written to `$OUT`. Make code changes in the SMD repo first and copy them over, keeping the `$OUT` paths. With `local run_prep 0` in the master, these scripts are skipped and the SMD file `SILC_All_Years_Adjusted.dta` is copied into `$OUT` instead. |
 | `1.4` | ISCO-08 from PL051/PL051A, skill level (ILO), contract (PL140/PL141), hours (PL060), full-/part-time months, citizenship (PB220A/RB290), sector groups, 50 % and 70 % thresholds, household cluster, analysis sample `s_main` |
 | `2.1` | Descriptives: IWP by year, skill level and sector (pre, post, pp and %), skill × sector composition, sample characteristics |
 | `2.2` | Logit models M1–M6 for both outcomes on the same sample; predictive margins by group, contrasts in pp and %, population-weighted SD and CV of the group rates; OR tables (LaTeX) for the appendix |
@@ -57,6 +59,7 @@ Stata 17 or newer, plus `estout`, `khb`, `somersd` and `domin` (`ssc install`). 
 
 Everything goes to `$SILC/ISCOxNACE/`:
 
+- the paper's own copies of the intermediate files from 1.1–1.3;
 - analysis file `ISCOxNACE_Analysis.dta`;
 - one log per script;
 - `ISCOxNACE_Results.xlsx`, with one sheet per table block;
