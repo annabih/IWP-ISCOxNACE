@@ -2,7 +2,9 @@
 *** Title: ISCO x NACE variables and analysis sample
 *** Aim: Adds the paper-specific variables to the prepared EU-SILC file (scripts 1.1-1.3, same code as the SMD paper):
 ***   occupation (ISCO-08), skill level, contract type, hours, full-/part-time months, citizenship, sector groups, additional thresholds,
-***   household cluster, analysis sample
+***   household cluster, other earners in the household, analysis sample;
+***   for the mediation model (3.2), the three stages (2.5) and the decomposition by type of transfer (3.3): gross hourly wage, low pay,
+***   months as employee, change of job, net transfer types, mediation sample
 *** Input: $OUT/SILC_All_Years_Adjusted.dta (script 1.3 of this repository, or a copy of the SMD file, see 0_Master.do)
 *** Output: $OUT/ISCOxNACE_Analysis.dta (nothing is written to the SMD data folder)
 *** Definitions:
@@ -21,6 +23,15 @@
 ***     1/2 if only the coarse code is given). Missing / not applicable = own category 9
 ***   - Region: NUTS 1 only (the UDB does not contain the Bundesland)
 ***   - Citizenship: PB220A until 2020, RB290 from 2021 (both recoded LOC / EU / OTH in the UDB)
+***   - Other earners: persons aged 18-64 in the household working >= 7 months in any status (any_worker, script 1.2), without the person (0 / 1 / 2+)
+***   - Hourly wage: gross employee cash income PY010G (income reference year, 13th and 14th salary included) divided by months as employee
+***     (PL073 + PL074) x 52/12 x usual weekly hours in the main job (PL060, at the interview); values outside the 1st-99th weighted percentile
+***     of the survey year set to missing. PL060 refers to the current job, PY010G to the previous year: robustness without job changers (PL160)
+***   - Low pay, relative to all employees 18-64 of the survey year: lowpay_m = gross monthly earnings < 60 % of the median (individual
+***     definition, earnings only); lowpay_h = gross hourly wage < 2/3 of the median (wage rate only)
+***   - Transfer types: the social transfers other than old-age and survivor benefits that make up HY020 - HY022 (family HY050, unemployment PY090,
+***     social exclusion HY060, housing HY070, sickness and disability PY120 + PY130, education PY140 and remainder); gross values scaled per
+***     household so that they add up to HY020 - HY022 (the components are gross, the difference is net)
 *******************************************************************************************************************************************************************************************
 clear all
 set more off
@@ -235,12 +246,149 @@ gen double dag2 = dag^2
 label variable dag2 "Age squared"
 
 ********************************************************************************
-* Analysis sample: employees 18-64 with skill level, sector and both outcomes
-* contract, hours_cat, citizen, region and educ3 have a missing category (9), so N is the same in all models M1-M6
+* Other earners in the household (control in Model 3): persons aged 18-64 working >= 7 months in any status (any_worker, script 1.2),
+* without the person; persons without personal data count as non-earners
 ********************************************************************************
 
-gen byte s_main = (employed == 1 & inrange(year, 2018, 2024) & !missing(skill_level, sector, iwp_pre, iwp_post, dag, sex, hh_type, ftpt) & dwt > 0 & !missing(dwt))
+bysort year idhh: egen int n_earn = total(any_worker == 1)
+gen int other_earn = n_earn - (any_worker == 1)
+gen byte other_earn3 = min(other_earn, 2) if !missing(other_earn)
+label define oearnlbl 0 "None" 1 "One" 2 "Two or more"
+label values other_earn3 oearnlbl
+label variable other_earn "Other earners in the household (18-64, >= 7 months working)"
+label variable other_earn3 "Other earners in the household (0 / 1 / 2+)"
+drop n_earn
+
+********************************************************************************
+* Variables for the mediation model (3.2), the three stages (2.5) and the decomposition by type of transfer (3.3)
+********************************************************************************
+
+* Destring income components and change of job (imported as strings in script 1.1); variables that are not in the UDB are created empty
+foreach var in PY010G HY050G HY050N HY060G HY060N HY070G HY070N PY090G PY090N PY120G PY120N PY130G PY130N PY140G PY140N PL160 {
+    capture confirm variable `var'
+    if _rc == 0 {
+        capture confirm string variable `var'
+        if _rc == 0 {
+            replace `var' = subinstr(`var', ",", ".", .)
+            destring `var', replace force
+        }
+    }
+    else {
+        gen double `var' = .
+        di as text "`var' not found, created as missing"
+    }
+}
+
+* Gross employee income, monthly earnings and hourly wage (income reference year; hours from the main job at the interview)
+gen double emp_inc = PY010G if PY010G > 0 & !missing(PY010G)
+label variable emp_inc "Gross employee cash income, income reference year (PY010G), EUR per year"
+gen double earn_month = emp_inc / months_emp if months_emp > 0 & !missing(months_emp)
+label variable earn_month "Gross employee income per month as employee (PY010G / PL073+PL074), EUR"
+gen double hwage = emp_inc / (months_emp * (52 / 12) * PL060) if months_emp > 0 & inrange(PL060, 1, 80) & !missing(emp_inc, months_emp)
+label variable hwage "Gross hourly wage, EUR (untrimmed)"
+
+* Implausible hourly wages: below the 1st or above the 99th weighted percentile of employees in the survey year -> missing
+gen double hwage_t = .
+forvalues y = 2018/2024 {
+    quietly count if employed == 1 & year == `y' & !missing(hwage)
+    if r(N) > 0 {
+        quietly _pctile hwage [pw=dwt] if employed == 1 & year == `y' & !missing(hwage), percentiles(1 99)
+        local lo = r(r1)
+        local hi = r(r2)
+        quietly replace hwage_t = hwage if employed == 1 & year == `y' & !missing(hwage) & hwage >= `lo' & hwage <= `hi'
+    }
+}
+label variable hwage_t "Gross hourly wage, EUR (trimmed: 1st-99th percentile by year)"
+gen double lnwage = ln(hwage_t)
+label variable lnwage "Log gross hourly wage (trimmed), mediator M1"
+
+* Low pay relative to all employees 18-64 of the survey year (stage 1 of script 2.5)
+gen double med_month = .
+gen double med_hour = .
+forvalues y = 2018/2024 {
+    quietly count if employed == 1 & year == `y' & !missing(earn_month)
+    if r(N) > 0 {
+        quietly _pctile earn_month [pw=dwt] if employed == 1 & year == `y' & !missing(earn_month), percentiles(50)
+        quietly replace med_month = r(r1) if year == `y'
+    }
+    quietly count if employed == 1 & year == `y' & !missing(hwage_t)
+    if r(N) > 0 {
+        quietly _pctile hwage_t [pw=dwt] if employed == 1 & year == `y' & !missing(hwage_t), percentiles(50)
+        quietly replace med_hour = r(r1) if year == `y'
+    }
+}
+gen byte lowpay_m = (earn_month < 0.6 * med_month) if employed == 1 & !missing(earn_month, med_month)
+gen byte lowpay_h = (hwage_t < (2 / 3) * med_hour) if employed == 1 & !missing(hwage_t, med_hour)
+label variable lowpay_m "Low monthly earnings (< 60 % of the median of employees), stage 1"
+label variable lowpay_h "Low hourly wage (< 2/3 of the median of employees), stage 1 (wage rate)"
+label variable med_month "Weighted median gross monthly earnings of employees 18-64, survey year"
+label variable med_hour "Weighted median gross hourly wage of employees 18-64, survey year"
+
+di _n "=== Median gross monthly earnings and hourly wage of employees by survey year (EUR) ==="
+table year if employed == 1, statistic(mean med_month med_hour) nformat(%9.2f mean)
+
+* Employment continuity: months as employee in the income reference year (mediator M3; all persons in the sample have >= 7)
+gen byte cont_cat = .
+replace cont_cat = 1 if months_emp >= 12 & !missing(months_emp)
+replace cont_cat = 2 if months_emp >= 10 & months_emp < 12
+replace cont_cat = 3 if months_emp >= 7 & months_emp < 10
+label define contlbl 1 "12 months" 2 "10-11 months" 3 "7-9 months"
+label values cont_cat contlbl
+label variable cont_cat "Months as employee in the income reference year (PL073+PL074), mediator M3"
+
+* Change of job since last year (PL160: 1 yes, 2 no): robustness of the hourly wage in script 3.2
+gen byte job_change = .
+replace job_change = 1 if PL160 == 1
+replace job_change = 0 if PL160 == 2
+label variable job_change "Change of job since last year (PL160)"
+
+* Transfer types: social transfers other than old-age and survivor benefits, household totals, EUR per year (script 3.3)
+*   fam = family/children related allowances (HY050) | unemp = unemployment benefits (PY090) | socx = social exclusion n.e.c., i.e. social assistance /
+*   minimum income (HY060) | hous = housing allowances (HY070) | sick = sickness and disability benefits (PY120 + PY130) | oth = education-related
+*   allowances (PY140) and the remainder. Gross values (G; net value N where G is missing), scaled per household so that the six types add up to
+*   the net difference HY020 - HY022; where no component is recorded, the whole difference goes to oth. HY022 + six types = HY020 exactly
+foreach v in HY050 HY060 HY070 {
+    gen double c_`v' = `v'G
+    replace c_`v' = `v'N if missing(c_`v')
+    replace c_`v' = 0 if missing(c_`v') | c_`v' < 0
+}
+foreach v in PY090 PY120 PY130 PY140 {
+    gen double p_`v' = `v'G
+    replace p_`v' = `v'N if missing(p_`v')
+    replace p_`v' = 0 if missing(p_`v') | p_`v' < 0
+    bysort year idhh: egen double c_`v' = total(p_`v')
+    drop p_`v'
+}
+gen double tr_gross = c_HY050 + c_HY060 + c_HY070 + c_PY090 + c_PY120 + c_PY130 + c_PY140
+gen double tr_net = HY020 - HY022 if !missing(HY020, HY022)
+gen double tr_scale = tr_net / tr_gross if tr_gross > 0 & !missing(tr_net)
+gen double ntr_fam = cond(tr_gross > 0, tr_scale * c_HY050, 0) if !missing(tr_net)
+gen double ntr_unemp = cond(tr_gross > 0, tr_scale * c_PY090, 0) if !missing(tr_net)
+gen double ntr_socx = cond(tr_gross > 0, tr_scale * c_HY060, 0) if !missing(tr_net)
+gen double ntr_hous = cond(tr_gross > 0, tr_scale * c_HY070, 0) if !missing(tr_net)
+gen double ntr_sick = cond(tr_gross > 0, tr_scale * (c_PY120 + c_PY130), 0) if !missing(tr_net)
+gen double ntr_oth = cond(tr_gross > 0, tr_scale * c_PY140, tr_net) if !missing(tr_net)
+label variable tr_gross "Social transfers excl. old-age/survivor, sum of gross components (household, EUR/year)"
+label variable tr_net "Social transfers excl. old-age/survivor, net (HY020 - HY022, household, EUR/year)"
+label variable tr_scale "Scale factor net / gross of the transfer components"
+label variable ntr_fam "Net transfers: family/children (HY050), scaled"
+label variable ntr_unemp "Net transfers: unemployment (PY090), scaled"
+label variable ntr_socx "Net transfers: social exclusion n.e.c. / social assistance (HY060), scaled"
+label variable ntr_hous "Net transfers: housing allowances (HY070), scaled"
+label variable ntr_sick "Net transfers: sickness and disability (PY120 + PY130), scaled"
+label variable ntr_oth "Net transfers: education (PY140) and remainder"
+drop c_HY050 c_HY060 c_HY070 c_PY090 c_PY120 c_PY130 c_PY140
+
+********************************************************************************
+* Analysis sample: employees 18-64 with skill level, sector and both outcomes
+* contract, hours_cat, citizen, region and educ3 have a missing category (9), so N is the same in Models 1-4
+* Mediation sample (scripts 2.5, 3.2): analysis sample with a valid (trimmed) hourly wage and low-pay information
+********************************************************************************
+
+gen byte s_main = (employed == 1 & inrange(year, 2018, 2024) & !missing(skill_level, sector, iwp_pre, iwp_post, dag, sex, hh_type, ftpt, other_earn3) & dwt > 0 & !missing(dwt))
 label variable s_main "Analysis sample"
+gen byte s_med = (s_main == 1 & !missing(lnwage, cont_cat, lowpay_m, lowpay_h))
+label variable s_med "Mediation and three-stage sample (analysis sample with valid hourly wage)"
 
 di _n "=== Sample flow, employees 18-64 ==="
 count if employed == 1 & inrange(year, 2018, 2024)
@@ -257,6 +405,37 @@ tab hours_cat if s_main == 1, missing
 tab citizen if s_main == 1, missing
 tab region if s_main == 1, missing
 tab hh_type if s_main == 1, missing
+tab other_earn3 if s_main == 1, missing
+
+di _n "=== Mediation sample: valid hourly wage within the analysis sample ==="
+count if s_main == 1
+count if s_main == 1 & missing(emp_inc)
+count if s_main == 1 & !missing(emp_inc) & missing(hwage)
+count if s_main == 1 & !missing(hwage) & missing(hwage_t)
+count if s_med == 1
+tab year s_med if s_main == 1, row
+di _n "=== IWP rates (%) in the analysis sample and the mediation sample (weighted) ==="
+foreach v in iwp_pre iwp_post lowpay_m lowpay_h {
+    quietly sum `v' [aw=dwt] if s_main == 1
+    local r1 = 100 * r(mean)
+    quietly sum `v' [aw=dwt] if s_med == 1
+    local r2 = 100 * r(mean)
+    di as text %-10s "`v'" "  analysis sample " %6.2f `r1' "   mediation sample " %6.2f `r2'
+}
+di _n "=== Continuity, change of job and other earners in the mediation sample ==="
+tab cont_cat if s_med == 1, missing
+tab job_change if s_med == 1, missing
+summarize hwage_t earn_month if s_med == 1, detail
+
+di _n "=== Transfer types: check that HY022 + six types = HY020, and the net/gross scale factor ==="
+gen double tr_check = HY022 + ntr_fam + ntr_unemp + ntr_socx + ntr_hous + ntr_sick + ntr_oth - HY020
+summarize tr_check if s_main == 1
+count if s_main == 1 & abs(tr_check) > 1 & !missing(tr_check)
+drop tr_check
+summarize tr_scale if s_main == 1, detail
+count if s_main == 1 & tr_gross == 0 & tr_net != 0 & !missing(tr_net)
+di _n "=== Mean net transfers by type in the analysis sample (EUR per household and year, weighted) ==="
+summarize ntr_fam ntr_unemp ntr_socx ntr_hous ntr_sick ntr_oth tr_net [aw=dwt] if s_main == 1
 
 save "$OUT/ISCOxNACE_Analysis.dta", replace
 

@@ -1,10 +1,15 @@
 *******************************************************************************************************************************************************************************************
 *** Title: Main models - skill level and sector, before and after social transfers
-*** Aim: Logit models M1-M6 for both outcomes on the same sample; predictive margins by skill level and sector
-***   M1: skill level + year FE                M2: sector + year FE                 M3: skill level + sector + year FE (main comparison)
-***   M4: M3 + job characteristics (contract, weekly hours, full-/part-time months)
-***   M5: M4 + socio-demographics (age, age squared, sex, citizenship, region NUTS 1)
-***   M6: M5 + household type (household composition drives needs and transfer entitlements, see paper)
+*** Aim: Nested logit models for both outcomes on the same sample; predictive margins by skill level and sector
+***   The ladder follows the role of the variables (as in the SMD paper): first variables that precede both skill level and sector, then the job
+***   characteristics, which are partly a consequence of sector and skill (mechanisms; decomposed in the mediation model, script 3.2)
+***   M1a: skill level + year FE          M1b: sector + year FE          (each dimension alone: AUC in script 2.3)
+***   M1:  skill level + sector + year FE                                (gross stratification, main text)
+***   M2:  M1 + socio-demographics (age, age squared, sex, citizenship, region NUTS 1)
+***   M3:  M2 + household type and other earners in the household        (MAIN MODEL)
+***   M4:  M3 + job characteristics (contract, weekly hours, full-/part-time months): lower bound, not the effect of sector or skill
+***   Not controlled: education (precedes the skill level of the job; controlling it would take the core of the skill gradient away: robustness
+***   "education instead of skill" in 4.1)
 *** Reported per model and outcome:
 ***   - predicted IWP rate (%) by group, contrast to the reference level in pp and % (reference: skill 4 = high, sector 2 = Industry)
 ***   - dispersion across groups: population-weighted SD of the group rates (pp) and CV (% of the mean), see the helper programs below
@@ -30,7 +35,7 @@ if "$OUT" == "" global OUT "/Users/anna/Desktop/USB/ISCO#NACE"
 log using "$OUT/2.2_Main_Models_log.txt", text replace
 
 ********************************************************************************
-* Helper programs (identical in 2.2, 2.4, 3.1, 4.1, so every script runs on its own when pasted into Stata)
+* Helper programs (identical in 2.2, 2.4, 2.5, 3.1, 3.2, 4.1, so every script runs on its own when pasted into Stata)
 * grp_profile: margins by group, contrasts in pp and %, SD and CV of group rates | mg_name: column name of a two-way margin
 * make_stack: one pre and one post row per person | stack_change: stacked pre/post test of the dispersion change
 ********************************************************************************
@@ -265,16 +270,16 @@ svyset hh_cl [pw=dwt], vce(linearized)
 * Model specifications
 ********************************************************************************
 
-local ctrl_job "i.contract i.hours_cat i.ftpt"
 local ctrl_demo "c.dag##c.dag i.sex i.citizen i.region"
-local ctrl_hh "i.hh_type"
+local ctrl_hh "i.hh_type i.other_earn3"
+local ctrl_job "i.contract i.hours_cat i.ftpt"
 
-local m1 "i.skill_level ib2018.year"
-local m2 "ib2.sector ib2018.year"
-local m3 "i.skill_level ib2.sector ib2018.year"
+local m1a "i.skill_level ib2018.year"
+local m1b "ib2.sector ib2018.year"
+local m1 "i.skill_level ib2.sector ib2018.year"
+local m2 "`m1' `ctrl_demo'"
+local m3 "`m2' `ctrl_hh'"
 local m4 "`m3' `ctrl_job'"
-local m5 "`m4' `ctrl_demo'"
-local m6 "`m5' `ctrl_hh'"
 
 ********************************************************************************
 * Results files
@@ -290,12 +295,12 @@ postfile `ps' str6 model str10 outcome str12 group double(n F df1 df2 pF mean sd
 ********************************************************************************
 
 foreach y in iwp_pre iwp_post {
-    forvalues m = 1/6 {
+    foreach m in 1a 1b 1 2 3 4 {
         di _n(2) as result "=================== `y' - M`m': `m`m'' ==================="
         svy, subpop(s_main): logit `y' `m`m'', or
         estimates store m`m'_`y'
         local n = e(N_sub)
-        if inlist(`m', 1, 3, 4, 5, 6) {
+        if "`m'" != "1b" {
             quietly testparm i.skill_level
             local F = r(F)
             local df1 = r(df)
@@ -304,7 +309,7 @@ foreach y in iwp_pre iwp_post {
             capture noisily grp_profile, group(skill_level) sample(s_main) ref(4) model("M`m'") outcome("`y'") posthandle(`ph')
             if _rc == 0 post `ps' ("M`m'") ("`y'") ("skill") (`n') (`F') (`df1') (`df2') (`pF') (r(mean)) (r(sd)) (r(sd_se)) (r(cv)) (r(cv_se))
         }
-        if inlist(`m', 2, 3, 4, 5, 6) {
+        if "`m'" != "1a" {
             quietly testparm i.sector
             local F = r(F)
             local df1 = r(df)
@@ -323,8 +328,9 @@ postclose `ps'
 * Odds ratio tables (appendix)
 ********************************************************************************
 
-esttab m1_iwp_pre m2_iwp_pre m3_iwp_pre m4_iwp_pre m5_iwp_pre m6_iwp_pre using "$OUT/Table_OR_pre.tex", eform se star(* 0.05 ** 0.01 *** 0.001) label stats(N_sub, labels("N")) drop(*.year) booktabs replace
-esttab m1_iwp_post m2_iwp_post m3_iwp_post m4_iwp_post m5_iwp_post m6_iwp_post using "$OUT/Table_OR_post.tex", eform se star(* 0.05 ** 0.01 *** 0.001) label stats(N_sub, labels("N")) drop(*.year) booktabs replace
+* Columns: M1a, M1b, M1, M2, M3 (main), M4
+capture noisily esttab m1a_iwp_pre m1b_iwp_pre m1_iwp_pre m2_iwp_pre m3_iwp_pre m4_iwp_pre using "$OUT/Table_OR_pre.tex", eform se star(* 0.05 ** 0.01 *** 0.001) label stats(N_sub, labels("N")) drop(*.year) mtitles("M1a" "M1b" "M1" "M2" "M3 (main)" "M4") booktabs replace
+capture noisily esttab m1a_iwp_post m1b_iwp_post m1_iwp_post m2_iwp_post m3_iwp_post m4_iwp_post using "$OUT/Table_OR_post.tex", eform se star(* 0.05 ** 0.01 *** 0.001) label stats(N_sub, labels("N")) drop(*.year) mtitles("M1a" "M1b" "M1" "M2" "M3 (main)" "M4") booktabs replace
 
 ********************************************************************************
 * Export and overview

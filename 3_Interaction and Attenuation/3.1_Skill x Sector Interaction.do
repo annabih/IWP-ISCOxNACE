@@ -1,9 +1,9 @@
 *******************************************************************************************************************************************************************************************
 *** Title: Skill x sector interaction - does the skill gradient differ between sectors?
 *** Aim: Exploratory question of the paper: is low skill a poverty risk everywhere, or only in some sectors (and is sector a risk only for the low-skilled)?
-***   PART A: Logit with skill_level x sector_g (6 sector groups; the 4 x 13 table has too many sparse cells), pre and post, M3 (year FE) and M6
-***           (full controls). The joint Wald test of the interaction terms is on the log-odds scale and is reported only; it does not show
-***           whether the gaps in probabilities differ (Ai and Norton 2003; Mize 2019)
+***   PART A: Logit with skill_level x sector_g (6 sector groups; the 4 x 13 table has too many sparse cells), pre and post, M1 (year FE) and M3
+***           (main model: year, demographics, household; see script 2.2). The joint Wald test of the interaction terms is on the log-odds
+***           scale and is reported only; it does not show whether the gaps in probabilities differ (Ai and Norton 2003; Mize 2019)
 ***   PART B: Predicted IWP rate per skill x sector cell (%), with unweighted cell N; cells with N < 50 are flagged and not interpreted
 ***   PART C: Second differences on the probability scale (Mize 2019; Long and Mustillo 2021): skill gap per sector group (elementary minus high,
 ***           medium minus high, in pp) and its difference to the reference sector group (1 = agriculture, industry, construction); joint test that all
@@ -30,7 +30,7 @@ local min_cell 50
 log using "$OUT/3.1_Interaction_log.txt", text replace
 
 ********************************************************************************
-* Helper programs (identical in 2.2, 2.4, 3.1, 4.1, so every script runs on its own when pasted into Stata)
+* Helper programs (identical in 2.2, 2.4, 2.5, 3.1, 3.2, 4.1, so every script runs on its own when pasted into Stata)
 * grp_profile: margins by group, contrasts in pp and %, SD and CV of group rates | mg_name: column name of a two-way margin
 * make_stack: one pre and one post row per person | stack_change: stacked pre/post test of the dispersion change
 ********************************************************************************
@@ -261,7 +261,8 @@ end
 use "$OUT/ISCOxNACE_Analysis.dta", clear
 svyset hh_cl [pw=dwt], vce(linearized)
 
-local ctrl_full "i.contract i.hours_cat i.ftpt c.dag##c.dag i.sex i.citizen i.region i.hh_type"
+* Controls of the main model M3 (script 2.2): demographics and household; job characteristics are mechanisms (script 3.2)
+local ctrl_m3 "c.dag##c.dag i.sex i.citizen i.region i.hh_type i.other_earn3"
 
 ********************************************************************************
 * Cell sizes (unweighted)
@@ -291,9 +292,9 @@ postfile `psd' str10 outcome str4 spec str10 measure double(sector_g est se n_lo
 postfile `pjt' str10 outcome str4 spec str24 test double(F df1 df2 p) using `res_jt', replace
 
 foreach y in iwp_pre iwp_post {
-    foreach spec in M3 M6 {
+    foreach spec in M1 M3 {
         local ctrl "ib2018.year"
-        if "`spec'" == "M6" local ctrl "ib2018.year `ctrl_full'"
+        if "`spec'" == "M3" local ctrl "ib2018.year `ctrl_m3'"
 
         di _n(2) as result "=================== `y' - `spec': skill_level x sector_g ==================="
         svy, subpop(s_main): logit `y' i.skill_level##i.sector_g `ctrl'

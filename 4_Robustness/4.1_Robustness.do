@@ -1,6 +1,8 @@
 *******************************************************************************************************************************************************************************************
 *** Title: Robustness of the main result (dispersion by skill and by sector, pre and post, and its pre/post change)
-*** Aim: Re-runs the stacked pre/post test of script 2.4 (program stack_change, M3: skill + sector + year FE) under alternative definitions
+*** Aim: Re-runs the stacked pre/post test of script 2.4 (program stack_change) under alternative definitions
+***   Base: main model M3 of script 2.2 (skill + sector + year FE + demographics + household type + other earners); R0a repeats M1 (gross)
+***   R0  main model M3                         R0a M1 (skill + sector + year FE only)
 ***   R1  managers in skill level 3 instead of 4 (ISCO-08 assigns them to levels 3 and 4)
 ***   R2  managers excluded
 ***   R3  skill level (4) vs sector groups (6): fewer sector categories
@@ -13,8 +15,10 @@
 ***   R12 predominantly full-time employees only
 ***   R13 Austrian citizens only
 ***   R14 men only                              R15 women only
-***   R16 M6 controls, linear probability model (Hellevik 2009): the result does not depend on the logit link
-***   Y   by survey year (2018 ... 2024): trend of the dispersion measures
+***   R16 linear probability model with the M3 controls (Hellevik 2009): the result does not depend on the logit link
+***   R17 M4 controls (+ job characteristics), linear probability model: lower bound
+***   R18 household type without other earners      R19 mediation sample (valid hourly wage, scripts 2.5 and 3.2)
+***   Y   by survey year (2018 ... 2024): trend of the dispersion measures (M3 controls without year FE)
 *** Every specification reloads the analysis file, so the specifications are independent
 *** Input: $OUT/ISCOxNACE_Analysis.dta
 *** Output: $OUT/4.1_Robustness_log.txt, sheet 4.1_robustness in Results_4.1_Robustness.xlsx
@@ -33,7 +37,7 @@ local do_by_year 1
 log using "$OUT/4.1_Robustness_log.txt", text replace
 
 ********************************************************************************
-* Helper programs (identical in 2.2, 2.4, 3.1, 4.1, so every script runs on its own when pasted into Stata)
+* Helper programs (identical in 2.2, 2.4, 2.5, 3.1, 3.2, 4.1, so every script runs on its own when pasted into Stata)
 * grp_profile: margins by group, contrasts in pp and %, SD and CV of group rates | mg_name: column name of a two-way margin
 * make_stack: one pre and one post row per person | stack_change: stacked pre/post test of the dispersion change
 ********************************************************************************
@@ -280,33 +284,41 @@ program define rob_run
     capture noisily stack_change, posthandle(`posthandle') label("`label'") skill(`skill') sklo(`sklo') skhi(`skhi') sector(`sector') controls("`controls'") `lpm'
 end
 
-local ctrl_m6 "i.year i.contract i.hours_cat i.ftpt c.dag c.dag2 i.sex i.citizen i.region i.hh_type"
+* Controls: M3 = main model (script 2.2); in subsamples where a control is constant, svy logit omits it
+local ctrl_m3 "i.year c.dag c.dag2 i.sex i.citizen i.region i.hh_type i.other_earn3"
+local ctrl_m3_noyear "c.dag c.dag2 i.sex i.citizen i.region i.hh_type i.other_earn3"
+local ctrl_m3_nooe "i.year c.dag c.dag2 i.sex i.citizen i.region i.hh_type"
+local ctrl_m4 "`ctrl_m3' i.contract i.hours_cat i.ftpt"
 
 tempname pr
 tempfile res_rob
 postfile `pr' str40 label str12 measure double(est se n) using `res_rob', replace
 
-capture noisily rob_run, posthandle(`pr') label("R0 main (M3)") controls("i.year")
-capture noisily rob_run, posthandle(`pr') label("R1 managers in level 3") skill(skill_level_m3) controls("i.year")
-capture noisily rob_run, posthandle(`pr') label("R2 managers excluded") cond("manager == 0") controls("i.year")
-capture noisily rob_run, posthandle(`pr') label("R3 skill (4) x sector groups (6)") sector(sector_g) controls("i.year")
-capture noisily rob_run, posthandle(`pr') label("R4 broad skill (3) x sector groups (6)") skill(skill_broad) skhi(3) sector(sector_g) controls("i.year")
-capture noisily rob_run, posthandle(`pr') label("R5 education instead of skill") cond("educ3 != 9") skill(educ3) skhi(3) controls("i.year")
-capture noisily rob_run, posthandle(`pr') label("R6 threshold 50%") prevar(iwp_pre_50) postvar(iwp_post_50) controls("i.year")
-capture noisily rob_run, posthandle(`pr') label("R7 threshold 70%") prevar(iwp_pre_70) postvar(iwp_post_70) controls("i.year")
-capture noisily rob_run, posthandle(`pr') label("R8 years 2018 + 2022") cond("inlist(year, 2018, 2022)") controls("i.year")
-capture noisily rob_run, posthandle(`pr') label("R9 years 2019 + 2023") cond("inlist(year, 2019, 2023)") controls("i.year")
-capture noisily rob_run, posthandle(`pr') label("R10 years 2020 + 2024") cond("inlist(year, 2020, 2024)") controls("i.year")
-capture noisily rob_run, posthandle(`pr') label("R11 without 2021, 2022") cond("!inlist(year, 2021, 2022)") controls("i.year")
-capture noisily rob_run, posthandle(`pr') label("R12 full-time only") cond("ftpt == 1") controls("i.year")
-capture noisily rob_run, posthandle(`pr') label("R13 Austrian citizens only") cond("citizen == 1") controls("i.year")
-capture noisily rob_run, posthandle(`pr') label("R14 men only") cond("sex == 1") controls("i.year")
-capture noisily rob_run, posthandle(`pr') label("R15 women only") cond("sex == 2") controls("i.year")
-capture noisily rob_run, posthandle(`pr') label("R16 M6 LPM") controls("`ctrl_m6'") lpm
+capture noisily rob_run, posthandle(`pr') label("R0 main (M3)") controls("`ctrl_m3'")
+capture noisily rob_run, posthandle(`pr') label("R0a gross (M1)") controls("i.year")
+capture noisily rob_run, posthandle(`pr') label("R1 managers in level 3") skill(skill_level_m3) controls("`ctrl_m3'")
+capture noisily rob_run, posthandle(`pr') label("R2 managers excluded") cond("manager == 0") controls("`ctrl_m3'")
+capture noisily rob_run, posthandle(`pr') label("R3 skill (4) x sector groups (6)") sector(sector_g) controls("`ctrl_m3'")
+capture noisily rob_run, posthandle(`pr') label("R4 broad skill (3) x sector groups (6)") skill(skill_broad) skhi(3) sector(sector_g) controls("`ctrl_m3'")
+capture noisily rob_run, posthandle(`pr') label("R5 education instead of skill") cond("educ3 != 9") skill(educ3) skhi(3) controls("`ctrl_m3'")
+capture noisily rob_run, posthandle(`pr') label("R6 threshold 50%") prevar(iwp_pre_50) postvar(iwp_post_50) controls("`ctrl_m3'")
+capture noisily rob_run, posthandle(`pr') label("R7 threshold 70%") prevar(iwp_pre_70) postvar(iwp_post_70) controls("`ctrl_m3'")
+capture noisily rob_run, posthandle(`pr') label("R8 years 2018 + 2022") cond("inlist(year, 2018, 2022)") controls("`ctrl_m3'")
+capture noisily rob_run, posthandle(`pr') label("R9 years 2019 + 2023") cond("inlist(year, 2019, 2023)") controls("`ctrl_m3'")
+capture noisily rob_run, posthandle(`pr') label("R10 years 2020 + 2024") cond("inlist(year, 2020, 2024)") controls("`ctrl_m3'")
+capture noisily rob_run, posthandle(`pr') label("R11 without 2021, 2022") cond("!inlist(year, 2021, 2022)") controls("`ctrl_m3'")
+capture noisily rob_run, posthandle(`pr') label("R12 full-time only") cond("ftpt == 1") controls("`ctrl_m3'")
+capture noisily rob_run, posthandle(`pr') label("R13 Austrian citizens only") cond("citizen == 1") controls("`ctrl_m3'")
+capture noisily rob_run, posthandle(`pr') label("R14 men only") cond("sex == 1") controls("`ctrl_m3'")
+capture noisily rob_run, posthandle(`pr') label("R15 women only") cond("sex == 2") controls("`ctrl_m3'")
+capture noisily rob_run, posthandle(`pr') label("R16 M3 LPM") controls("`ctrl_m3'") lpm
+capture noisily rob_run, posthandle(`pr') label("R17 M4 LPM (lower bound)") controls("`ctrl_m4'") lpm
+capture noisily rob_run, posthandle(`pr') label("R18 household type, no other earners") controls("`ctrl_m3_nooe'")
+capture noisily rob_run, posthandle(`pr') label("R19 mediation sample") cond("s_med == 1") controls("`ctrl_m3'")
 
 if `do_by_year' == 1 {
     forvalues y = 2018/2024 {
-        capture noisily rob_run, posthandle(`pr') label("Y `y'") cond("year == `y'") controls("")
+        capture noisily rob_run, posthandle(`pr') label("Y `y'") cond("year == `y'") controls("`ctrl_m3_noyear'")
     }
 }
 

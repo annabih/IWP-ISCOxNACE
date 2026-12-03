@@ -2,7 +2,7 @@
 *** Title: Master file - Skill or sector? In-work poverty in Austria before and after social transfers (ISCO x NACE paper)
 *** Aim: Runs the complete pipeline in the order of the paper - only with a local copy of the repository (set CODE below)
 ***      Without a local copy: paste the scripts into the Stata do-file editor and run them in this order:
-***      1.1, 1.2, 1.3, 1.4, 2.1, 2.2, 2.3, 2.4, 3.1, 3.2, 4.1 (every script runs on its own; paths are set at its top)
+***      1.1, 1.2, 1.3, 1.4, 2.1, 2.2, 2.3, 2.4, 2.5, 3.1, 3.2, 3.3, 4.1 (every script runs on its own; paths are set at its top)
 *** Data: EU-SILC cross-sectional UDB Austria, survey years 2018-2024 (income reference years 2017-2023)
 *** Note: Scripts 1.1-1.3 are copies of the SMD paper (github.com/annabih/SMD-Paper, commit 6eefd4d). The only change: they read and write
 ***       their intermediate .dta files in $OUT (folder of this paper) instead of the SMD data folder, so this pipeline never overwrites
@@ -50,10 +50,12 @@ do "$CODE/2_Main Analysis/2.1_Descriptives and Composition.do"
 do "$CODE/2_Main Analysis/2.2_Main Models Pre Post.do"
 do "$CODE/2_Main Analysis/2.3_Predictive Strength AUC and Dominance.do"
 do "$CODE/2_Main Analysis/2.4_Stacked Pre Post Tests.do"
+do "$CODE/2_Main Analysis/2.5_Three Stages Market Household State.do"
 
-*** 3 Interaction and attenuation
+*** 3 Interaction, mechanisms (mediation) and transfer types
 do "$CODE/3_Interaction and Attenuation/3.1_Skill x Sector Interaction.do"
-do "$CODE/3_Interaction and Attenuation/3.2_KHB Attenuation.do"
+do "$CODE/3_Interaction and Attenuation/3.2_KHB Mediation.do"
+do "$CODE/3_Interaction and Attenuation/3.3_Transfer Decomposition Shapley.do"
 
 *** 4 Robustness
 do "$CODE/4_Robustness/4.1_Robustness.do"

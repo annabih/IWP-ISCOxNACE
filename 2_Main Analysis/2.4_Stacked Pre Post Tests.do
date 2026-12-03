@@ -3,11 +3,12 @@
 *** Aim: Test of H3 (transfers reduce the skill gradient more than the sector gradient) on the probability scale
 ***   Each employee enters twice (pre-transfer and post-transfer outcome); both rows share the household cluster, so the svy standard errors
 ***   account for the dependence. Model: iwp on post x (skill level, sector, controls). Joint predictive margins pre and post.
-***   PART A: Dispersion test (program stack_change, defined below) for M3-M6, logit and linear probability model:
+***   PART A: Dispersion test (program stack_change, defined below) for the model ladder of script 2.2 (M1 gross, M2 + demographics,
+***           M3 + household = main model, M4 + job characteristics = lower bound), logit and linear probability model:
 ***           SD by skill and by sector pre and post (pp), CV, skill gap elementary minus high (pp, ratio), changes (pp and %),
 ***           rel_diff = relative change of the skill SD minus relative change of the sector SD (H3: negative),
 ***           ratio = SD sector / SD skill (H3: rises after transfers)
-***   PART B: Transfer effect by group: pre/post change of the predicted IWP rate per skill level and sector (pp and %), M3 logit
+***   PART B: Transfer effect by group: pre/post change of the predicted IWP rate per skill level and sector (pp and %), M1 and M3 logit
 *** Input: $OUT/ISCOxNACE_Analysis.dta
 *** Output: $OUT/2.4_Stacked_log.txt, sheets 2.4_* in Results_2.4_Stacked.xlsx
 *******************************************************************************************************************************************************************************************
@@ -22,7 +23,7 @@ if "$OUT" == "" global OUT "/Users/anna/Desktop/USB/ISCO#NACE"
 log using "$OUT/2.4_Stacked_log.txt", text replace
 
 ********************************************************************************
-* Helper programs (identical in 2.2, 2.4, 3.1, 4.1, so every script runs on its own when pasted into Stata)
+* Helper programs (identical in 2.2, 2.4, 2.5, 3.1, 3.2, 4.1, so every script runs on its own when pasted into Stata)
 * grp_profile: margins by group, contrasts in pp and %, SD and CV of group rates | mg_name: column name of a two-way margin
 * make_stack: one pre and one post row per person | stack_change: stacked pre/post test of the dispersion change
 ********************************************************************************
@@ -253,9 +254,9 @@ end
 use "$OUT/ISCOxNACE_Analysis.dta", clear
 
 * Age enters as dag and dag2 (instead of c.dag##c.dag) because the controls are interacted with post; the predictive margins are identical
-local ctrl_job "i.contract i.hours_cat i.ftpt"
 local ctrl_demo "c.dag c.dag2 i.sex i.citizen i.region"
-local ctrl_hh "i.hh_type"
+local ctrl_hh "i.hh_type i.other_earn3"
+local ctrl_job "i.contract i.hours_cat i.ftpt"
 
 make_stack, sample(s_main) prevar(iwp_pre) postvar(iwp_post)
 
@@ -270,58 +271,79 @@ tempname pc
 tempfile res_stack
 postfile `pc' str40 label str12 measure double(est se n) using `res_stack', replace
 
-capture noisily stack_change, posthandle(`pc') label("M3 logit") controls("i.year")
-capture noisily stack_change, posthandle(`pc') label("M4 logit") controls("i.year `ctrl_job'")
-capture noisily stack_change, posthandle(`pc') label("M5 logit") controls("i.year `ctrl_job' `ctrl_demo'")
-capture noisily stack_change, posthandle(`pc') label("M6 logit") controls("i.year `ctrl_job' `ctrl_demo' `ctrl_hh'")
-capture noisily stack_change, posthandle(`pc') label("M3 LPM") controls("i.year") lpm
-capture noisily stack_change, posthandle(`pc') label("M6 LPM") controls("i.year `ctrl_job' `ctrl_demo' `ctrl_hh'") lpm
+capture noisily stack_change, posthandle(`pc') label("M1 logit") controls("i.year")
+capture noisily stack_change, posthandle(`pc') label("M2 logit") controls("i.year `ctrl_demo'")
+capture noisily stack_change, posthandle(`pc') label("M3 logit (main)") controls("i.year `ctrl_demo' `ctrl_hh'")
+capture noisily stack_change, posthandle(`pc') label("M4 logit") controls("i.year `ctrl_demo' `ctrl_hh' `ctrl_job'")
+capture noisily stack_change, posthandle(`pc') label("M1 LPM") controls("i.year") lpm
+capture noisily stack_change, posthandle(`pc') label("M3 LPM (main)") controls("i.year `ctrl_demo' `ctrl_hh'") lpm
+capture noisily stack_change, posthandle(`pc') label("M4 LPM") controls("i.year `ctrl_demo' `ctrl_hh' `ctrl_job'") lpm
 
 postclose `pc'
 
 
 *******************************************************************************************************************************************************************************************
-*** PART B: Transfer effect by group (M3 logit): predicted IWP pre and post, change in pp and %
+*** PART B: Transfer effect by group (M1 and M3 logit): predicted IWP pre and post, change in pp and %
 *******************************************************************************************************************************************************************************************
 
 di _n(2) as result "=================== PART B: Transfer effect by group ==================="
 
 tempname pg rb rV
 tempfile res_grp
-postfile `pg' str12 group double(level p0 p0_se p1 p1_se d_pp d_pp_se d_rel d_rel_se) using `res_grp', replace
+postfile `pg' str10 model str12 group double(level p0 p0_se p1 p1_se d_pp d_pp_se d_rel d_rel_se) using `res_grp', replace
 
-quietly svy, subpop(s_stack): logit iwp i.post##(i.skill_level ib2.sector i.year)
-capture quietly margins post#skill_level post#sector, subpop(s_stack) vce(unconditional) post
-local mrc = _rc
-if `mrc' == 498 {
-    di as text "margins: numerical derivatives did not converge, second attempt with option nochainrule"
-    quietly margins post#skill_level post#sector, subpop(s_stack) vce(unconditional) post nochainrule
-}
-else if `mrc' != 0 {
-    exit `mrc'
-}
-estimates store mg_groups
+local bctrl_M1 "i.year"
+local bctrl_M3 "i.year `ctrl_demo' `ctrl_hh'"
 
-foreach g in skill_level sector {
-    quietly levelsof `g' if s_stack == 1, local(levs)
-    foreach l of local levs {
-        estimates restore mg_groups
-        mg_name, avar(post) aval(0) gvar(`g') gval(`l')
-        local n0 "`r(name)'"
-        mg_name, avar(post) aval(1) gvar(`g') gval(`l')
-        local n1 "`r(name)'"
-        local p0 = 100 * _b[`n0']
-        local p0_se = 100 * _se[`n0']
-        local p1 = 100 * _b[`n1']
-        local p1_se = 100 * _se[`n1']
-        quietly lincom 100 * (_b[`n1'] - _b[`n0'])
-        local d = r(estimate)
-        local d_se = r(se)
-        quietly nlcom (rel: 100 * (_b[`n1'] / _b[`n0'] - 1)), iterate(1000)
-        matrix `rb' = r(b)
-        matrix `rV' = r(V)
-        post `pg' ("`g'") (`l') (`p0') (`p0_se') (`p1') (`p1_se') (`d') (`d_se') (`rb'[1, 1]) (sqrt(`rV'[1, 1]))
-        di as text %-12s "`g'" " " %3.0f `l' ": pre " %6.2f `p0' "  post " %6.2f `p1' "  diff " %7.2f `d' " pp  rel " %7.1f `rb'[1, 1] " %"
+foreach spec in M1 M3 {
+    di _n as result "--- `spec' ---"
+    capture noisily svy, subpop(s_stack): logit iwp i.post##(i.skill_level ib2.sector `bctrl_`spec'')
+    if _rc != 0 {
+        di as error "Part B: model `spec' not estimated"
+        continue
+    }
+    capture quietly margins post#skill_level post#sector, subpop(s_stack) vce(unconditional) post
+    local mrc = _rc
+    if `mrc' == 498 {
+        di as text "margins: numerical derivatives did not converge, second attempt with option nochainrule"
+        capture quietly margins post#skill_level post#sector, subpop(s_stack) vce(unconditional) post nochainrule
+        local mrc = _rc
+    }
+    if `mrc' != 0 {
+        di as error "Part B: margins for `spec' failed (r(`mrc'))"
+        continue
+    }
+    estimates store mg_groups
+
+    foreach g in skill_level sector {
+        quietly levelsof `g' if s_stack == 1, local(levs)
+        foreach l of local levs {
+            estimates restore mg_groups
+            mg_name, avar(post) aval(0) gvar(`g') gval(`l')
+            local n0 "`r(name)'"
+            mg_name, avar(post) aval(1) gvar(`g') gval(`l')
+            local n1 "`r(name)'"
+            local p0 = 100 * _b[`n0']
+            local p0_se = 100 * _se[`n0']
+            local p1 = 100 * _b[`n1']
+            local p1_se = 100 * _se[`n1']
+            quietly lincom 100 * (_b[`n1'] - _b[`n0'])
+            local d = r(estimate)
+            local d_se = r(se)
+            capture quietly nlcom (rel: 100 * (_b[`n1'] / _b[`n0'] - 1)), iterate(1000)
+            if _rc == 0 {
+                matrix `rb' = r(b)
+                matrix `rV' = r(V)
+                local rel = `rb'[1, 1]
+                local rel_se = sqrt(`rV'[1, 1])
+            }
+            else {
+                local rel = .
+                local rel_se = .
+            }
+            post `pg' ("`spec'") ("`g'") (`l') (`p0') (`p0_se') (`p1') (`p1_se') (`d') (`d_se') (`rel') (`rel_se')
+            di as text "`spec' " %-12s "`g'" " " %3.0f `l' ": pre " %6.2f `p0' "  post " %6.2f `p1' "  diff " %7.2f `d' " pp  rel " %7.1f `rel' " %"
+        }
     }
 }
 postclose `pg'
