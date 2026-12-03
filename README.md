@@ -13,7 +13,7 @@ Stata code for the paper on in-work poverty in Austria (with Wilfried Kisling, W
 
 ## Pipeline
 
-Run `0_Master.do`. Adjust `$CODE` (local clone of this repository) and `$SILC` (shared EU-SILC folder) first.
+Paste the scripts into Stata in the order of the table below and run each one. Paths (`$SILC`, `$OUT`) are set at the top of every script.
 
 **The pipeline never writes to the SMD data folder.** All files of this paper go to `$OUT` (`/Users/anna/Desktop/USB/ISCO#NACE`, outside the EU-SILC folder). The raw UDB csv files and, with `run_prep 0`, the prepared SMD file are only read. The master and the prep scripts stop with an error if `$OUT` points to the SMD folder.
 
@@ -29,7 +29,7 @@ Run `0_Master.do`. Adjust `$CODE` (local clone of this repository) and `$SILC` (
 | `3.2` | KHB decomposition: how much of the skill gradient is sector composition and vice versa; mediation through job characteristics and household type |
 | `4.1` | Robustness: managers, coarser categories, education instead of skill, 50 %/70 % thresholds, non-overlapping waves, without COVID years, full-time only, citizens only, men/women, LPM, by year |
 
-`0_Programs.do` holds the helper programs (`grp_profile`, `mg_name`, `make_stack`, `stack_change`). It is loaded at the top of the scripts that need it.
+Every script runs on its own, so it can be pasted from GitHub straight into the Stata do-file editor. Run them in the order of the table. The helper programs (`grp_profile`, `mg_name`, `make_stack`, `stack_change`) are included in each script that uses them (2.2, 2.4, 3.1, 4.1). `0_Master.do` runs everything at once, but only with a local copy of the repository.
 
 ## Definitions
 
