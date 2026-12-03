@@ -15,7 +15,7 @@ clear all
 set more off
 
 * IWP-ISCOxNACE: intermediate files are read from and written to $OUT (folder of this paper), never to the SMD data folder
-if "$OUT" == "" global OUT "/Users/anna/Library/Mobile Documents/com~apple~CloudDocs/1. Oxford/EU-SILC/ISCOxNACE"
+if "$OUT" == "" global OUT "/Users/anna/Desktop/USB/ISCO#NACE"
 if "$OUT" == "/Users/anna/Library/Mobile Documents/com~apple~CloudDocs/1. Oxford/EU-SILC" | "$OUT" == "/Users/anna/Library/Mobile Documents/com~apple~CloudDocs/1. Oxford/EU-SILC/" {
     di as error "OUT points to the SMD data folder - stopped so that the SMD files are not overwritten"
     exit 198

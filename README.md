@@ -15,7 +15,7 @@ Stata code for the paper on in-work poverty in Austria (with Wilfried Kisling, W
 
 Run `0_Master.do`. Adjust `$CODE` (local clone of this repository) and `$SILC` (shared EU-SILC folder) first.
 
-**The pipeline never writes to the SMD data folder.** All files of this paper go to `$OUT` (`$SILC/ISCOxNACE/`). The raw UDB csv files and, with `run_prep 0`, the prepared SMD file are only read. The master and the prep scripts stop with an error if `$OUT` points to the SMD folder.
+**The pipeline never writes to the SMD data folder.** All files of this paper go to `$OUT` (`/Users/anna/Desktop/USB/ISCO#NACE`, outside the EU-SILC folder). The raw UDB csv files and, with `run_prep 0`, the prepared SMD file are only read. The master and the prep scripts stop with an error if `$OUT` points to the SMD folder.
 
 | Script | Content |
 |---|---|
@@ -57,7 +57,7 @@ Stata 17 or newer, plus `estout`, `khb`, `somersd` and `domin` (`ssc install`). 
 
 ## Outputs
 
-Everything goes to `$SILC/ISCOxNACE/`:
+Everything goes to `$OUT` (`/Users/anna/Desktop/USB/ISCO#NACE`):
 
 - the paper's own copies of the intermediate files from 1.1–1.3;
 - analysis file `ISCOxNACE_Analysis.dta`;
