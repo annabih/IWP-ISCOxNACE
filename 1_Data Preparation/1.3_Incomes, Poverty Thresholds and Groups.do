@@ -1,4 +1,5 @@
 *******************************************************************************************************************************************************************************************
+*** IWP-ISCOxNACE copy: identical to SMD-Paper @ 6eefd4d except that the intermediate .dta files are read from and written to $OUT (see guard below)
 *** Title: HH incomes, poverty thresholds, poverty labels (MA-II logic on EU-SILC)
 *** Replaces: "HH Incomes, Poverty Thresholds, Poverty label"
 *** Aim: Equivalised pre/post-transfer income, relative threshold, in-work poverty, AROP w/o IWP, gaps, euro bands, SMD groups
@@ -13,8 +14,16 @@
 clear all
 set more off
 
+* IWP-ISCOxNACE: intermediate files are read from and written to $OUT (folder of this paper), never to the SMD data folder
+if "$OUT" == "" global OUT "/Users/anna/Desktop/USB/ISCO#NACE"
+if "$OUT" == "/Users/anna/Library/Mobile Documents/com~apple~CloudDocs/1. Oxford/EU-SILC" | "$OUT" == "/Users/anna/Library/Mobile Documents/com~apple~CloudDocs/1. Oxford/EU-SILC/" {
+    di as error "OUT points to the SMD data folder - stopped so that the SMD files are not overwritten"
+    exit 198
+}
+capture mkdir "$OUT"
 
-use "/Users/anna/Library/Mobile Documents/com~apple~CloudDocs/1. Oxford/EU-SILC/SILC_All_Years_Prepared.dta", clear
+
+use "$OUT/SILC_All_Years_Prepared.dta", clear
 
 ********************************************************************************
 * Equivalised household income (monthly)
@@ -270,4 +279,4 @@ label variable age_grp "Age group (18-64)"
 * Mean income position by group: are IWP Employees closer to the threshold?
 table year smd_grp [pw=dwt], statistic(mean inc_rel) nototals nformat(%9.2f mean)
 
-save "/Users/anna/Library/Mobile Documents/com~apple~CloudDocs/1. Oxford/EU-SILC/SILC_All_Years_Adjusted.dta", replace
+save "$OUT/SILC_All_Years_Adjusted.dta", replace

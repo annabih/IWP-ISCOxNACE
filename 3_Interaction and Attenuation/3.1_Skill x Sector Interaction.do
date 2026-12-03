@@ -21,7 +21,7 @@ set more off
 set emptycells drop
 
 if "$SILC" == "" global SILC "/Users/anna/Library/Mobile Documents/com~apple~CloudDocs/1. Oxford/EU-SILC"
-if "$OUT" == "" global OUT "$SILC/ISCOxNACE"
+if "$OUT" == "" global OUT "/Users/anna/Desktop/USB/ISCO#NACE"
 if "$CODE" == "" global CODE "/Users/anna/Documents/GitHub/IWP-ISCOxNACE"
 
 local do_maihda 1

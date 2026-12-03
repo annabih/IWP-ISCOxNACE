@@ -16,7 +16,7 @@ clear all
 set more off
 
 if "$SILC" == "" global SILC "/Users/anna/Library/Mobile Documents/com~apple~CloudDocs/1. Oxford/EU-SILC"
-if "$OUT" == "" global OUT "$SILC/ISCOxNACE"
+if "$OUT" == "" global OUT "/Users/anna/Desktop/USB/ISCO#NACE"
 
 log using "$OUT/2.1_Descriptives_log.txt", text replace
 
