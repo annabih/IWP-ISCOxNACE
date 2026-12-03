@@ -13,12 +13,16 @@
 ***   - odds ratio tables (LaTeX) for the appendix
 *** Formal pre/post comparison: script 2.4 (stacked model). Predictive strength (AUC, dominance): script 2.3
 *** Input: $OUT/ISCOxNACE_Analysis.dta
-*** Output: $OUT/2.2_Main_Models_log.txt, sheets 2.2_* in ISCOxNACE_Results.xlsx, Table_OR_pre.tex / Table_OR_post.tex
+*** Output: $OUT/2.2_Main_Models_log.txt, sheets 2.2_* in Results_2.2_Main_Models.xlsx, Table_OR_pre.tex / Table_OR_post.tex
 *******************************************************************************************************************************************************************************************
 
 capture log close
 clear all
 set more off
+
+* Install missing packages (needs internet once)
+capture which estout
+if _rc ssc install estout
 
 if "$SILC" == "" global SILC "/Users/anna/Library/Mobile Documents/com~apple~CloudDocs/1. Oxford/EU-SILC"
 if "$OUT" == "" global OUT "/Users/anna/Desktop/USB/ISCO#NACE"
@@ -26,6 +30,11 @@ if "$CODE" == "" global CODE "/Users/anna/Documents/GitHub/IWP-ISCOxNACE"
 
 log using "$OUT/2.2_Main_Models_log.txt", text replace
 
+capture confirm file "$CODE/0_Programs.do"
+if _rc {
+    di as error "0_Programs.do not found in $CODE - set global CODE (top of 0_Master.do or of this script) to the folder of your copy of the repository"
+    exit 601
+}
 do "$CODE/0_Programs.do"
 
 use "$OUT/ISCOxNACE_Analysis.dta", clear
@@ -102,13 +111,13 @@ esttab m1_iwp_post m2_iwp_post m3_iwp_post m4_iwp_post m5_iwp_post m6_iwp_post u
 
 use `res_prof', clear
 format share p p_se pp pp_se rel rel_se %9.3f
-export excel using "$OUT/ISCOxNACE_Results.xlsx", sheet("2.2_profiles") sheetreplace firstrow(variables)
+capture noisily export excel using "$OUT/Results_2.2_Main_Models.xlsx", sheet("2.2_profiles") sheetreplace firstrow(variables)
 
 use `res_sum', clear
 format F mean sd sd_se cv cv_se %9.3f
 format pF %9.4f
 list model outcome group n F df1 mean sd cv, noobs abbreviate(10) sepby(model)
-export excel using "$OUT/ISCOxNACE_Results.xlsx", sheet("2.2_summary") sheetreplace firstrow(variables)
+capture noisily export excel using "$OUT/Results_2.2_Main_Models.xlsx", sheet("2.2_summary") sheetreplace firstrow(variables)
 
 di as result "=== FERTIG ==="
 log close

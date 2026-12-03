@@ -17,7 +17,7 @@
 ***   Y   by survey year (2018 ... 2024): trend of the dispersion measures
 *** Every specification reloads the analysis file, so the specifications are independent
 *** Input: $OUT/ISCOxNACE_Analysis.dta
-*** Output: $OUT/4.1_Robustness_log.txt, sheet 4.1_robustness in ISCOxNACE_Results.xlsx
+*** Output: $OUT/4.1_Robustness_log.txt, sheet 4.1_robustness in Results_4.1_Robustness.xlsx
 *** Runtime: each specification estimates one stacked svy logit and joint margins (several minutes in total per specification block)
 *******************************************************************************************************************************************************************************************
 
@@ -33,6 +33,11 @@ local do_by_year 1
 
 log using "$OUT/4.1_Robustness_log.txt", text replace
 
+capture confirm file "$CODE/0_Programs.do"
+if _rc {
+    di as error "0_Programs.do not found in $CODE - set global CODE (top of 0_Master.do or of this script) to the folder of your copy of the repository"
+    exit 601
+}
 do "$CODE/0_Programs.do"
 
 * rob_run: loads the analysis file, restricts the sample, stacks pre/post outcomes and runs stack_change
@@ -90,7 +95,7 @@ use `res_rob', clear
 format est se %9.3f
 di _n as result "=== Overview: SD skill / sector pre and post, relative change difference, sector/skill ratio ==="
 list label measure est se if inlist(measure, "sdk0", "sdk1", "sds0", "sds1", "rel_diff", "ratio0", "ratio1"), noobs abbreviate(12) sepby(label)
-export excel using "$OUT/ISCOxNACE_Results.xlsx", sheet("4.1_robustness") sheetreplace firstrow(variables)
+capture noisily export excel using "$OUT/Results_4.1_Robustness.xlsx", sheet("4.1_robustness") sheetreplace firstrow(variables)
 
 di as result "=== FERTIG ==="
 log close

@@ -22,6 +22,12 @@ capture log close
 clear all
 set more off
 
+* Install missing packages (needs internet once)
+capture which khb
+if _rc ssc install khb
+capture which estout
+if _rc ssc install estout
+
 if "$SILC" == "" global SILC "/Users/anna/Library/Mobile Documents/com~apple~CloudDocs/1. Oxford/EU-SILC"
 if "$OUT" == "" global OUT "/Users/anna/Desktop/USB/ISCO#NACE"
 

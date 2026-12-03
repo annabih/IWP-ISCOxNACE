@@ -12,7 +12,7 @@
 ***           (share of the latent variance between strata), PCV after adding the skill and sector main effects (share of the between-stratum variance
 ***           that is additive). Remaining between-stratum variance = interaction. Point estimates only; level-1 weights RB050, strata not sampled
 *** Input: $OUT/ISCOxNACE_Analysis.dta
-*** Output: $OUT/3.1_Interaction_log.txt, sheets 3.1_* in ISCOxNACE_Results.xlsx
+*** Output: $OUT/3.1_Interaction_log.txt, sheets 3.1_* in Results_3.1_Interaction.xlsx
 *******************************************************************************************************************************************************************************************
 
 capture log close
@@ -24,11 +24,17 @@ if "$SILC" == "" global SILC "/Users/anna/Library/Mobile Documents/com~apple~Clo
 if "$OUT" == "" global OUT "/Users/anna/Desktop/USB/ISCO#NACE"
 if "$CODE" == "" global CODE "/Users/anna/Documents/GitHub/IWP-ISCOxNACE"
 
-local do_maihda 1
+* MAIHDA off by default: melogit with pweights did not converge in the first run ("initial values not feasible")
+local do_maihda 0
 local min_cell 50
 
 log using "$OUT/3.1_Interaction_log.txt", text replace
 
+capture confirm file "$CODE/0_Programs.do"
+if _rc {
+    di as error "0_Programs.do not found in $CODE - set global CODE (top of 0_Master.do or of this script) to the folder of your copy of the repository"
+    exit 601
+}
 do "$CODE/0_Programs.do"
 
 use "$OUT/ISCOxNACE_Analysis.dta", clear
@@ -151,16 +157,16 @@ preserve
 use `res_cell', clear
 gen byte small_cell = (n < `min_cell')
 format p p_se %9.2f
-export excel using "$OUT/ISCOxNACE_Results.xlsx", sheet("3.1_B_cells") sheetreplace firstrow(variables)
+capture noisily export excel using "$OUT/Results_3.1_Interaction.xlsx", sheet("3.1_B_cells") sheetreplace firstrow(variables)
 use `res_sd', clear
 gen byte small_cell = (min(n_lo, n_hi) < `min_cell')
 format est se %9.3f
 list outcome spec measure sector_g est se small_cell if inlist(measure, "gap_el_hi", "sd_el_hi"), noobs abbreviate(10) sepby(outcome spec)
-export excel using "$OUT/ISCOxNACE_Results.xlsx", sheet("3.1_C_second_diff") sheetreplace firstrow(variables)
+capture noisily export excel using "$OUT/Results_3.1_Interaction.xlsx", sheet("3.1_C_second_diff") sheetreplace firstrow(variables)
 use `res_jt', clear
 format F p %9.4f
 list, noobs abbreviate(12)
-export excel using "$OUT/ISCOxNACE_Results.xlsx", sheet("3.1_A_tests") sheetreplace firstrow(variables)
+capture noisily export excel using "$OUT/Results_3.1_Interaction.xlsx", sheet("3.1_A_tests") sheetreplace firstrow(variables)
 restore
 
 
@@ -198,10 +204,11 @@ if `do_maihda' == 1 {
     postclose `pm'
     preserve
     use `res_m', clear
-    bysort outcome (model): gen double pcv = 100 * (var_u[_N] - var_u[1]) / var_u[_N] if model == "main"
+    gen double pcv = .
+    if _N > 0 bysort outcome (model): replace pcv = 100 * (var_u[_N] - var_u[1]) / var_u[_N] if model == "main" & _N == 2
     format var_u vpc pcv %9.3f
     list, noobs
-    export excel using "$OUT/ISCOxNACE_Results.xlsx", sheet("3.1_D_MAIHDA") sheetreplace firstrow(variables)
+    capture noisily export excel using "$OUT/Results_3.1_Interaction.xlsx", sheet("3.1_D_MAIHDA") sheetreplace firstrow(variables)
     restore
 }
 

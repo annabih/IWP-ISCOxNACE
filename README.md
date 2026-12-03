@@ -62,7 +62,7 @@ Everything goes to `$OUT` (`/Users/anna/Desktop/USB/ISCO#NACE`):
 - the paper's own copies of the intermediate files from 1.1–1.3;
 - analysis file `ISCOxNACE_Analysis.dta`;
 - one log per script;
-- `ISCOxNACE_Results.xlsx`, with one sheet per table block;
+- one Excel file per script (`Results_2.1_Descriptives.xlsx` etc.), one sheet per table block;
 - LaTeX OR tables;
 - KHB CSV files.
 

@@ -9,7 +9,7 @@
 ***           ratio = SD sector / SD skill (H3: rises after transfers)
 ***   PART B: Transfer effect by group: pre/post change of the predicted IWP rate per skill level and sector (pp and %), M3 logit
 *** Input: $OUT/ISCOxNACE_Analysis.dta
-*** Output: $OUT/2.4_Stacked_log.txt, sheets 2.4_* in ISCOxNACE_Results.xlsx
+*** Output: $OUT/2.4_Stacked_log.txt, sheets 2.4_* in Results_2.4_Stacked.xlsx
 *******************************************************************************************************************************************************************************************
 
 capture log close
@@ -22,6 +22,11 @@ if "$CODE" == "" global CODE "/Users/anna/Documents/GitHub/IWP-ISCOxNACE"
 
 log using "$OUT/2.4_Stacked_log.txt", text replace
 
+capture confirm file "$CODE/0_Programs.do"
+if _rc {
+    di as error "0_Programs.do not found in $CODE - set global CODE (top of 0_Master.do or of this script) to the folder of your copy of the repository"
+    exit 601
+}
 do "$CODE/0_Programs.do"
 
 use "$OUT/ISCOxNACE_Analysis.dta", clear
@@ -100,11 +105,11 @@ postclose `pg'
 use `res_stack', clear
 format est se %9.3f
 list label measure est se, noobs abbreviate(12) sepby(label)
-export excel using "$OUT/ISCOxNACE_Results.xlsx", sheet("2.4_A_dispersion") sheetreplace firstrow(variables)
+capture noisily export excel using "$OUT/Results_2.4_Stacked.xlsx", sheet("2.4_A_dispersion") sheetreplace firstrow(variables)
 
 use `res_grp', clear
 format p0 p0_se p1 p1_se d_pp d_pp_se d_rel d_rel_se %9.3f
-export excel using "$OUT/ISCOxNACE_Results.xlsx", sheet("2.4_B_by_group") sheetreplace firstrow(variables)
+capture noisily export excel using "$OUT/Results_2.4_Stacked.xlsx", sheet("2.4_B_by_group") sheetreplace firstrow(variables)
 
 di as result "=== FERTIG ==="
 log close

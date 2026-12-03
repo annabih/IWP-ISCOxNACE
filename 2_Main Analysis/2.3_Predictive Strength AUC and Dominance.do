@@ -11,13 +11,19 @@
 *** Note: Sector has 12 dummies, skill 3: more categories can capture more variation. The AUC differences and the dominance shares are therefore
 ***   also reported for skill_broad versus sector_g (3 vs 6 groups) as a check
 *** Input: $OUT/ISCOxNACE_Analysis.dta
-*** Output: $OUT/2.3_Predictive_Strength_log.txt, sheets 2.3_* in ISCOxNACE_Results.xlsx
+*** Output: $OUT/2.3_Predictive_Strength_log.txt, sheets 2.3_* in Results_2.3_AUC_Dominance.xlsx
 *** Requires: somersd, domin (ssc)
 *******************************************************************************************************************************************************************************************
 
 capture log close
 clear all
 set more off
+
+* Install missing packages (needs internet once)
+capture which somersd
+if _rc ssc install somersd
+capture which domin
+if _rc ssc install domin
 
 if "$SILC" == "" global SILC "/Users/anna/Library/Mobile Documents/com~apple~CloudDocs/1. Oxford/EU-SILC"
 if "$OUT" == "" global OUT "/Users/anna/Desktop/USB/ISCO#NACE"
@@ -106,7 +112,7 @@ preserve
 use `res_auc', clear
 format est se lo hi %9.4f
 list, noobs abbreviate(12) sepby(outcome)
-export excel using "$OUT/ISCOxNACE_Results.xlsx", sheet("2.3_A_AUC") sheetreplace firstrow(variables)
+capture noisily export excel using "$OUT/Results_2.3_AUC_Dominance.xlsx", sheet("2.3_A_AUC") sheetreplace firstrow(variables)
 restore
 
 
