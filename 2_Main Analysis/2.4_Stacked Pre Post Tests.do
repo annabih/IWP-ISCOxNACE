@@ -43,7 +43,15 @@ program define grp_profile, rclass
         quietly sum dwt if `sample' == 1 & `group' == `l'
         matrix `sh'[1, `j'] = r(sum) / `tot'
     }
-    quietly margins `group', subpop(`sample') vce(unconditional) post
+    capture quietly margins `group', subpop(`sample') vce(unconditional) post
+    local mrc = _rc
+    if `mrc' == 498 {
+        di as text "margins: numerical derivatives did not converge, second attempt with option nochainrule"
+        quietly margins `group', subpop(`sample') vce(unconditional) post nochainrule
+    }
+    else if `mrc' != 0 {
+        exit `mrc'
+    }
     local cn : colnames e(b)
     local refname ""
     local j = 0
@@ -175,7 +183,15 @@ program define stack_change, rclass
         quietly svy, subpop(s_stack): regress iwp i.post##(i.`skill' ib2.`sector' `controls')
     }
     local nsub = e(N_sub) / 2
-    quietly margins post#`skill' post#`sector', subpop(s_stack) vce(unconditional) post
+    capture quietly margins post#`skill' post#`sector', subpop(s_stack) vce(unconditional) post
+    local mrc = _rc
+    if `mrc' == 498 {
+        di as text "margins: numerical derivatives did not converge, second attempt with option nochainrule"
+        quietly margins post#`skill' post#`sector', subpop(s_stack) vce(unconditional) post nochainrule
+    }
+    else if `mrc' != 0 {
+        exit `mrc'
+    }
     foreach a in 0 1 {
         local pk`a' ""
         local qk`a' ""
@@ -275,7 +291,15 @@ tempfile res_grp
 postfile `pg' str12 group double(level p0 p0_se p1 p1_se d_pp d_pp_se d_rel d_rel_se) using `res_grp', replace
 
 quietly svy, subpop(s_stack): logit iwp i.post##(i.skill_level ib2.sector i.year)
-quietly margins post#skill_level post#sector, subpop(s_stack) vce(unconditional) post
+capture quietly margins post#skill_level post#sector, subpop(s_stack) vce(unconditional) post
+local mrc = _rc
+if `mrc' == 498 {
+    di as text "margins: numerical derivatives did not converge, second attempt with option nochainrule"
+    quietly margins post#skill_level post#sector, subpop(s_stack) vce(unconditional) post nochainrule
+}
+else if `mrc' != 0 {
+    exit `mrc'
+}
 estimates store mg_groups
 
 foreach g in skill_level sector {
