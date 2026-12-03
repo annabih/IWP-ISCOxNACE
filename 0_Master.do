@@ -15,7 +15,7 @@ set more off
 * Paths: CODE = local clone of this repository, SILC = shared EU-SILC folder (raw data, SMD files: read only), OUT = results folder of this paper (outside the EU-SILC folder)
 global CODE "/Users/anna/Documents/GitHub/IWP-ISCOxNACE"
 global SILC "/Users/anna/Library/Mobile Documents/com~apple~CloudDocs/1. Oxford/EU-SILC"
-global OUT "$SILC/ISCOxNACE"
+global OUT "/Users/anna/Desktop/USB/ISCO#NACE"
 if "$OUT" == "$SILC" | "$OUT" == "$SILC/" {
     di as error "OUT must not be the SMD data folder"
     exit 198

@@ -26,7 +26,7 @@ clear all
 set more off
 
 if "$SILC" == "" global SILC "/Users/anna/Library/Mobile Documents/com~apple~CloudDocs/1. Oxford/EU-SILC"
-if "$OUT" == "" global OUT "$SILC/ISCOxNACE"
+if "$OUT" == "" global OUT "/Users/anna/Desktop/USB/ISCO#NACE"
 if "$OUT" == "$SILC" | "$OUT" == "$SILC/" {
     di as error "OUT must not be the SMD data folder"
     exit 198
