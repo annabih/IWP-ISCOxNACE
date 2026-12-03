@@ -80,7 +80,7 @@ program define grp_profile, rclass
             quietly lincom 100 * (_b[`nm'] - _b[`refname'])
             local pp = r(estimate)
             local pp_se = r(se)
-            quietly nlcom (rel: 100 * (_b[`nm'] / _b[`refname'] - 1))
+            quietly nlcom (rel: 100 * (_b[`nm'] / _b[`refname'] - 1)), iterate(1000)
             matrix `rb' = r(b)
             matrix `rV' = r(V)
             local rel = `rb'[1, 1]
@@ -100,7 +100,7 @@ program define grp_profile, rclass
     }
     local pbar = substr("`pbar'", 2, .)
     local sq = substr("`sq'", 2, .)
-    quietly nlcom (mean: 100*(`pbar')) (sd: 100*sqrt((`sq')-(`pbar')^2)) (cv: 100*sqrt((`sq')-(`pbar')^2)/(`pbar'))
+    quietly nlcom (mean: 100*(`pbar')) (sd: 100*sqrt((`sq')-(`pbar')^2)) (cv: 100*sqrt((`sq')-(`pbar')^2)/(`pbar')), iterate(1000)
     matrix `db' = r(b)
     matrix `dV' = r(V)
     return scalar mean = `db'[1, 1]
@@ -223,11 +223,11 @@ program define stack_change, rclass
         di as error "stack_change: skill levels `sklo' / `skhi' not found in `skill'"
         exit 198
     }
-    quietly nlcom (mean0: 100*(`pk0')) (mean1: 100*(`pk1')) (gap0: 100*(_b[`lo0']-_b[`hi0'])) (gap1: 100*(_b[`lo1']-_b[`hi1'])) (rr0: _b[`lo0']/_b[`hi0']) (rr1: _b[`lo1']/_b[`hi1']) (sdk0: 100*sqrt((`qk0')-(`pk0')^2)) (sdk1: 100*sqrt((`qk1')-(`pk1')^2)) (sds0: 100*sqrt((`qs0')-(`ps0')^2)) (sds1: 100*sqrt((`qs1')-(`ps1')^2)), post
+    quietly nlcom (mean0: 100*(`pk0')) (mean1: 100*(`pk1')) (gap0: 100*(_b[`lo0']-_b[`hi0'])) (gap1: 100*(_b[`lo1']-_b[`hi1'])) (rr0: _b[`lo0']/_b[`hi0']) (rr1: _b[`lo1']/_b[`hi1']) (sdk0: 100*sqrt((`qk0')-(`pk0')^2)) (sdk1: 100*sqrt((`qk1')-(`pk1')^2)) (sds0: 100*sqrt((`qs0')-(`ps0')^2)) (sds1: 100*sqrt((`qs1')-(`ps1')^2)), post iterate(1000)
     foreach m in mean0 mean1 gap0 gap1 rr0 rr1 sdk0 sdk1 sds0 sds1 {
         post `posthandle' ("`label'") ("`m'") (_b[`m']) (_se[`m']) (`nsub')
     }
-    quietly nlcom (mean_d: _b[mean1]-_b[mean0]) (mean_rel: 100*(_b[mean1]/_b[mean0]-1)) (gap_d: _b[gap1]-_b[gap0]) (gap_rel: 100*(_b[gap1]/_b[gap0]-1)) (rr_d: _b[rr1]-_b[rr0]) (sdk_d: _b[sdk1]-_b[sdk0]) (sdk_rel: 100*(_b[sdk1]/_b[sdk0]-1)) (sds_d: _b[sds1]-_b[sds0]) (sds_rel: 100*(_b[sds1]/_b[sds0]-1)) (cvk0: 100*_b[sdk0]/_b[mean0]) (cvk1: 100*_b[sdk1]/_b[mean1]) (cvs0: 100*_b[sds0]/_b[mean0]) (cvs1: 100*_b[sds1]/_b[mean1]) (cv_diff: (100*_b[sdk1]/_b[mean1]-100*_b[sdk0]/_b[mean0])-(100*_b[sds1]/_b[mean1]-100*_b[sds0]/_b[mean0])) (rel_diff: 100*(_b[sdk1]/_b[sdk0]-1)-100*(_b[sds1]/_b[sds0]-1)) (ratio0: _b[sds0]/_b[sdk0]) (ratio1: _b[sds1]/_b[sdk1]) (ratio_d: _b[sds1]/_b[sdk1]-_b[sds0]/_b[sdk0])
+    quietly nlcom (mean_d: _b[mean1]-_b[mean0]) (mean_rel: 100*(_b[mean1]/_b[mean0]-1)) (gap_d: _b[gap1]-_b[gap0]) (gap_rel: 100*(_b[gap1]/_b[gap0]-1)) (rr_d: _b[rr1]-_b[rr0]) (sdk_d: _b[sdk1]-_b[sdk0]) (sdk_rel: 100*(_b[sdk1]/_b[sdk0]-1)) (sds_d: _b[sds1]-_b[sds0]) (sds_rel: 100*(_b[sds1]/_b[sds0]-1)) (cvk0: 100*_b[sdk0]/_b[mean0]) (cvk1: 100*_b[sdk1]/_b[mean1]) (cvs0: 100*_b[sds0]/_b[mean0]) (cvs1: 100*_b[sds1]/_b[mean1]) (cv_diff: (100*_b[sdk1]/_b[mean1]-100*_b[sdk0]/_b[mean0])-(100*_b[sds1]/_b[mean1]-100*_b[sds0]/_b[mean0])) (rel_diff: 100*(_b[sdk1]/_b[sdk0]-1)-100*(_b[sds1]/_b[sds0]-1)) (ratio0: _b[sds0]/_b[sdk0]) (ratio1: _b[sds1]/_b[sdk1]) (ratio_d: _b[sds1]/_b[sdk1]-_b[sds0]/_b[sdk0]), iterate(1000)
     matrix `b' = r(b)
     matrix `V' = r(V)
     local names : colnames `b'
@@ -261,7 +261,7 @@ program define rob_run
     quietly count if s_main == 1
     di _n(2) as result "=================== `label' (N = " r(N) ") ==================="
     make_stack, sample(s_main) prevar(`prevar') postvar(`postvar')
-    stack_change, posthandle(`posthandle') label("`label'") skill(`skill') sklo(`sklo') skhi(`skhi') sector(`sector') controls("`controls'") `lpm'
+    capture noisily stack_change, posthandle(`posthandle') label("`label'") skill(`skill') sklo(`sklo') skhi(`skhi') sector(`sector') controls("`controls'") `lpm'
 end
 
 local ctrl_m6 "i.year i.contract i.hours_cat i.ftpt c.dag c.dag2 i.sex i.citizen i.region i.hh_type"
@@ -270,27 +270,27 @@ tempname pr
 tempfile res_rob
 postfile `pr' str40 label str12 measure double(est se n) using `res_rob', replace
 
-rob_run, posthandle(`pr') label("R0 main (M3)") controls("i.year")
-rob_run, posthandle(`pr') label("R1 managers in level 3") skill(skill_level_m3) controls("i.year")
-rob_run, posthandle(`pr') label("R2 managers excluded") cond("manager == 0") controls("i.year")
-rob_run, posthandle(`pr') label("R3 skill (4) x sector groups (6)") sector(sector_g) controls("i.year")
-rob_run, posthandle(`pr') label("R4 broad skill (3) x sector groups (6)") skill(skill_broad) skhi(3) sector(sector_g) controls("i.year")
-rob_run, posthandle(`pr') label("R5 education instead of skill") cond("educ3 != 9") skill(educ3) skhi(3) controls("i.year")
-rob_run, posthandle(`pr') label("R6 threshold 50%") prevar(iwp_pre_50) postvar(iwp_post_50) controls("i.year")
-rob_run, posthandle(`pr') label("R7 threshold 70%") prevar(iwp_pre_70) postvar(iwp_post_70) controls("i.year")
-rob_run, posthandle(`pr') label("R8 years 2018 + 2022") cond("inlist(year, 2018, 2022)") controls("i.year")
-rob_run, posthandle(`pr') label("R9 years 2019 + 2023") cond("inlist(year, 2019, 2023)") controls("i.year")
-rob_run, posthandle(`pr') label("R10 years 2020 + 2024") cond("inlist(year, 2020, 2024)") controls("i.year")
-rob_run, posthandle(`pr') label("R11 without 2021, 2022") cond("!inlist(year, 2021, 2022)") controls("i.year")
-rob_run, posthandle(`pr') label("R12 full-time only") cond("ftpt == 1") controls("i.year")
-rob_run, posthandle(`pr') label("R13 Austrian citizens only") cond("citizen == 1") controls("i.year")
-rob_run, posthandle(`pr') label("R14 men only") cond("sex == 1") controls("i.year")
-rob_run, posthandle(`pr') label("R15 women only") cond("sex == 2") controls("i.year")
-rob_run, posthandle(`pr') label("R16 M6 LPM") controls("`ctrl_m6'") lpm
+capture noisily rob_run, posthandle(`pr') label("R0 main (M3)") controls("i.year")
+capture noisily rob_run, posthandle(`pr') label("R1 managers in level 3") skill(skill_level_m3) controls("i.year")
+capture noisily rob_run, posthandle(`pr') label("R2 managers excluded") cond("manager == 0") controls("i.year")
+capture noisily rob_run, posthandle(`pr') label("R3 skill (4) x sector groups (6)") sector(sector_g) controls("i.year")
+capture noisily rob_run, posthandle(`pr') label("R4 broad skill (3) x sector groups (6)") skill(skill_broad) skhi(3) sector(sector_g) controls("i.year")
+capture noisily rob_run, posthandle(`pr') label("R5 education instead of skill") cond("educ3 != 9") skill(educ3) skhi(3) controls("i.year")
+capture noisily rob_run, posthandle(`pr') label("R6 threshold 50%") prevar(iwp_pre_50) postvar(iwp_post_50) controls("i.year")
+capture noisily rob_run, posthandle(`pr') label("R7 threshold 70%") prevar(iwp_pre_70) postvar(iwp_post_70) controls("i.year")
+capture noisily rob_run, posthandle(`pr') label("R8 years 2018 + 2022") cond("inlist(year, 2018, 2022)") controls("i.year")
+capture noisily rob_run, posthandle(`pr') label("R9 years 2019 + 2023") cond("inlist(year, 2019, 2023)") controls("i.year")
+capture noisily rob_run, posthandle(`pr') label("R10 years 2020 + 2024") cond("inlist(year, 2020, 2024)") controls("i.year")
+capture noisily rob_run, posthandle(`pr') label("R11 without 2021, 2022") cond("!inlist(year, 2021, 2022)") controls("i.year")
+capture noisily rob_run, posthandle(`pr') label("R12 full-time only") cond("ftpt == 1") controls("i.year")
+capture noisily rob_run, posthandle(`pr') label("R13 Austrian citizens only") cond("citizen == 1") controls("i.year")
+capture noisily rob_run, posthandle(`pr') label("R14 men only") cond("sex == 1") controls("i.year")
+capture noisily rob_run, posthandle(`pr') label("R15 women only") cond("sex == 2") controls("i.year")
+capture noisily rob_run, posthandle(`pr') label("R16 M6 LPM") controls("`ctrl_m6'") lpm
 
 if `do_by_year' == 1 {
     forvalues y = 2018/2024 {
-        rob_run, posthandle(`pr') label("Y `y'") cond("year == `y'") controls("")
+        capture noisily rob_run, posthandle(`pr') label("Y `y'") cond("year == `y'") controls("")
     }
 }
 
