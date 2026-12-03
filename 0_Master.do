@@ -1,6 +1,8 @@
 *******************************************************************************************************************************************************************************************
 *** Title: Master file - Skill or sector? In-work poverty in Austria before and after social transfers (ISCO x NACE paper)
-*** Aim: Runs the complete pipeline in the order of the paper
+*** Aim: Runs the complete pipeline in the order of the paper - only with a local copy of the repository (set CODE below)
+***      Without a local copy: paste the scripts into the Stata do-file editor and run them in this order:
+***      1.1, 1.2, 1.3, 1.4, 2.1, 2.2, 2.3, 2.4, 3.1, 3.2, 4.1 (every script runs on its own; paths are set at its top)
 *** Data: EU-SILC cross-sectional UDB Austria, survey years 2018-2024 (income reference years 2017-2023)
 *** Note: Scripts 1.1-1.3 are copies of the SMD paper (github.com/annabih/SMD-Paper, commit 6eefd4d). The only change: they read and write
 ***       their intermediate .dta files in $OUT (folder of this paper) instead of the SMD data folder, so this pipeline never overwrites

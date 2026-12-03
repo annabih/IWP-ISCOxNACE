@@ -7,7 +7,7 @@
 ***   PART D: In-work poverty by skill x sector cell (exploratory, cell N reported)
 ***   PART E: Sample characteristics by skill level
 *** Input: $OUT/ISCOxNACE_Analysis.dta (script 1.4)
-*** Output: $OUT/2.1_Descriptives_log.txt, sheets 2.1_* in $OUT/ISCOxNACE_Results.xlsx
+*** Output: $OUT/2.1_Descriptives_log.txt, sheets 2.1_* in $OUT/Results_2.1_Descriptives.xlsx
 *** Rates in % of employees (weighted with RB050); differences post minus pre in pp and in % of the pre-transfer rate
 *******************************************************************************************************************************************************************************************
 
@@ -43,7 +43,7 @@ gen double diff_pct = 100 * (post / pre - 1)
 format pre post diff_pp diff_pct %9.2f
 format pop %14.0fc
 list, noobs abbreviate(10) separator(0)
-export excel using "$OUT/ISCOxNACE_Results.xlsx", sheet("2.1_A_by_year") sheetreplace firstrow(variables)
+capture noisily export excel using "$OUT/Results_2.1_Descriptives.xlsx", sheet("2.1_A_by_year") sheetreplace firstrow(variables)
 restore
 
 di _n as result "--- Pooled rates with 95% CI (svy) ---"
@@ -70,7 +70,7 @@ foreach g in skill_level sector skill_broad sector_g {
     format share pre post diff_pp diff_pct %9.2f
     format pop %14.0fc
     list, noobs abbreviate(10) separator(0)
-    export excel using "$OUT/ISCOxNACE_Results.xlsx", sheet("2.1_B_`g'") sheetreplace firstrow(variables)
+    capture noisily export excel using "$OUT/Results_2.1_Descriptives.xlsx", sheet("2.1_B_`g'") sheetreplace firstrow(variables)
     restore
     svy, subpop(s_main): mean iwp_pre iwp_post, over(`g')
 }
@@ -104,7 +104,7 @@ format share_in_sector share_in_skill pre post diff_pp diff_pct %9.2f
 format pop %14.0fc
 sort sector skill_level
 list sector skill_level n share_in_sector share_in_skill small_cell, noobs abbreviate(14) sepby(sector)
-export excel using "$OUT/ISCOxNACE_Results.xlsx", sheet("2.1_C_composition") sheetreplace firstrow(variables)
+capture noisily export excel using "$OUT/Results_2.1_Descriptives.xlsx", sheet("2.1_C_composition") sheetreplace firstrow(variables)
 restore
 
 * Cramer's V of skill level and sector (strength of the overlap)
